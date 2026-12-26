@@ -499,7 +499,9 @@ h1,h2{transition:letter-spacing .5s ease}
 @media(max-width:640px){.bun--near{display:none}.mslot img{width:76px;height:76px}.mslot .ms-bub{font-size:13.5px;padding:10px 14px}#motionBtn{padding:8px 12px;font-size:11.5px}}
 
 @media(max-width:640px){
-  #bunLayer{z-index:146}
+  #bunLayer{position:absolute;top:0;left:0;width:100%;z-index:146}
+  #bunLayer.in-modal{z-index:4}
+  body.admin-open #bunLayer{display:none}
   .bun--live{pointer-events:auto;cursor:pointer;touch-action:none;will-change:transform;animation:none!important}
   .bun--live svg{pointer-events:none;filter:drop-shadow(0 10px 16px rgba(122,74,33,.35))}
 }
@@ -1418,6 +1420,7 @@ function closeModal(){
   }
   modalOpenId=null;
   pageModal.classList.remove('show');
+  if(window.HBWorld && HBWorld.onClose) HBWorld.onClose();
   document.documentElement.style.overflow='';
 }
 $('#pmClose').addEventListener('click',closeModal);
@@ -1564,7 +1567,7 @@ window.HBWorld=(function(){
     {t:'donut',    depth:'mid',size:84,top:42,dur:80,delay:-50,dy:2,inner:'spin',idur:30,o:.65}
   ];
   /* ===== ФИЗИКА ВЫПЕЧКИ: единая модель HBWorld (масса, инерция, отталкивание, кувырки) ===== */
-  var physBuns=[], physRAF=false, physLastT=0, physFrame=0;
+  var physBuns=[], physRAF=false, physLastT=0, physFrame=0, physBoundsW=0, physBoundsH=0;
   var pointer={x:-9999,y:-9999,vx:0,vy:0,t:0};
   var downInfo=null;
   var TYPES={
@@ -1583,9 +1586,14 @@ window.HBWorld=(function(){
     {t:'croissant',k:'acrobat',depth:'near',size:100,top:78,x:.45,dir:-1,cruise:48}
   ];
   var MOB_CFG=[
-    {t:'croissant',k:'timid', size:62,top:15,x:.12,dir:1, cruise:64},
-    {t:'donut',    k:'heavy', size:84,top:42,x:.58,dir:-1,cruise:46},
-    {t:'muffin',   k:'jumper',size:70,top:70,x:.82,dir:1, cruise:72}
+    {t:'croissant',k:'timid',  size:58,frac:.06,x:.14,dir:1, cruise:62},
+    {t:'donut',    k:'heavy',  size:76,frac:.18,x:.60,dir:-1,cruise:44},
+    {t:'muffin',   k:'jumper', size:64,frac:.31,x:.82,dir:1, cruise:70},
+    {t:'baguette', k:'acrobat',size:70,frac:.43,x:.30,dir:-1,cruise:52},
+    {t:'wheat',    k:'timid',  size:54,frac:.56,x:.72,dir:1, cruise:66},
+    {t:'loaf',     k:'heavy',  size:72,frac:.68,x:.20,dir:-1,cruise:40},
+    {t:'croissant',k:'jumper', size:60,frac:.81,x:.52,dir:1, cruise:68},
+    {t:'donut',    k:'acrobat',size:66,frac:.93,x:.86,dir:-1,cruise:50}
   ];
   function physCenter(b){ return {x:b.x+b.w/2, y:b.y+b.w/2}; }
   function physImpulse(b,dx,dy,power,spinBoost,hop,crumbs,squish){
@@ -1595,14 +1603,13 @@ window.HBWorld=(function(){
     b.vy+=dy*power/tp.mass + hop/tp.mass;
     b.spin+=(spinBoost||0)*(0.85+Math.random()*0.4);
     b.pulse=1.16;
-    var c=physCenter(b);
-    if(crumbs) burst(c.x,c.y,crumbs);
+    if(crumbs){ var _r=b.el.getBoundingClientRect(); burst(_r.left+_r.width/2,_r.top+_r.height/2,crumbs); }
     if(squish){ b.el.classList.remove('squish'); void b.el.offsetWidth; b.el.classList.add('squish');
       setTimeout(function(){ b.el.classList.remove('squish'); },600); }
   }
   function physNearest(x,y,maxDist){
     var best=null,bd=1e18;
-    physBuns.forEach(function(b){ var c=physCenter(b); var d=Math.hypot(c.x-x,c.y-y); if(d<bd){bd=d;best=b;} });
+    physBuns.forEach(function(b){ var r=b.el.getBoundingClientRect(); var d=Math.hypot(r.left+r.width/2-x,r.top+r.height/2-y); if(d<bd){bd=d;best=b;} });
     if(best && bd<=(maxDist||1e9)) return {bun:best,dist:bd};
     return null;
   }
@@ -1619,14 +1626,19 @@ window.HBWorld=(function(){
     if(!enabled || document.hidden || reduced || !dt) return;
     physFrame++;
     var W=window.innerWidth, H=window.innerHeight;
+    var layerR=(physBuns.length && physBuns[0].front)? layer.getBoundingClientRect() : null;
     if(t-pointer.t>140){ pointer.vx=0; pointer.vy=0; }
     var pSpeed=Math.hypot(pointer.vx,pointer.vy);
     physBuns.forEach(function(b,idx){
       var tp=TYPES[b.kind];
       var c=physCenter(b);
-      b.laneY=H*b.topPct/100;
+      var Wb=b.front?physBoundsW:W, Hb=b.front?physBoundsH:H;
+      b.laneY=b.front? b.homeFrac*Hb : H*b.topPct/100;
+      if(!isFinite(b.y)) b.y=b.laneY;
+      if(!isFinite(b.vy)) b.vy=0;
+      var cc=layerR? {x:layerR.left+c.x, y:layerR.top+c.y} : c;
       /* --- курсор/палец рядом: мягкое отклонение + резкий отлёт при сближении --- */
-      var dx=c.x-pointer.x, dy=c.y-pointer.y;
+      var dx=cc.x-pointer.x, dy=cc.y-pointer.y;
       var dist=Math.hypot(dx,dy);
       var R=tp.reactR*(pSpeed>350?1.25:1);
       var ghost=b.ghost;
@@ -1647,15 +1659,15 @@ window.HBWorld=(function(){
       /* --- мягкие границы экрана --- */
       var mX=26, mY=54;
       if(b.x<mX) b.vx+=(mX-b.x)*8*dt;
-      if(b.x>W-b.w-mX) b.vx-=((b.x-(W-b.w-mX)))*8*dt;
+      if(b.x>Wb-b.w-mX) b.vx-=((b.x-(Wb-b.w-mX)))*8*dt;
       if(b.y<mY) b.vy+=(mY-b.y)*8*dt;
-      if(b.y>H-b.w-mY) b.vy-=((b.y-(H-b.w-mY)))*8*dt;
+      if(b.y>Hb-b.w-mY) b.vy-=((b.y-(Hb-b.w-mY)))*8*dt;
       if(b.x<-b.w*0.45) b.dir=1;
-      if(b.x>W-b.w*0.55) b.dir=-1;
+      if(b.x>Wb-b.w*0.55) b.dir=-1;
       if(b.y<-b.w*0.45){ b.y=-b.w*0.45; if(b.vy<0) b.vy*=-0.35; }
-      if(b.y>H-b.w*0.55){ b.y=H-b.w*0.55; if(b.vy>0) b.vy*=-0.35; }
+      if(b.y>Hb-b.w*0.55){ b.y=H-b.w*0.55; if(b.vy>0) b.vy*=-0.35; }
       if(b.x<-b.w*0.5){ b.x=-b.w*0.5; if(b.vx<0) b.vx*=-0.35; }
-      if(b.x>W-b.w*0.5){ b.x=W-b.w*0.5; if(b.vx>0) b.vx*=-0.35; }
+      if(b.x>Wb-b.w*0.5){ b.x=Wb-b.w*0.5; if(b.vx>0) b.vx*=-0.35; }
       /* --- сопротивление воздуха и ограничение скорости --- */
       b.vx*=Math.exp(-0.10*dt); b.vy*=Math.exp(-0.18*dt);
       var sp=Math.hypot(b.vx,b.vy);
@@ -1667,7 +1679,7 @@ window.HBWorld=(function(){
       b.pulse+=(1-b.pulse)*Math.min(1,6*dt);
       /* --- мобильный фронт: над важным элементом булочка «призрачная» и не удирает --- */
       if(b.front && (physFrame+idx)%15===0){
-        var els=document.elementsFromPoint(c.x,c.y);
+        var els=document.elementsFromPoint(cc.x,cc.y);
         var hit=null;
         for(var ei=0;ei<els.length;ei++){ if(!els[ei].closest || !els[ei].closest('.bun')){ hit=els[ei]; break; } }
         var over = hit && hit.closest && hit.closest('button,a,input,textarea,select,label,.tile,.loc,.step-btn');
@@ -1684,8 +1696,8 @@ window.HBWorld=(function(){
       d.className='bun bun--phys '+(front? 'bun--mid bun--live' : 'bun--'+cfg.depth);
       d.style.width=cfg.size+'px'; d.style.height=cfg.size+'px'; d.style.top='0px'; d.style.left='0px';
       d.innerHTML='<div class="bun-in">'+svgUse(cfg.t)+'</div>';
-      var b={el:d,kind:cfg.k,w:cfg.size,topPct:cfg.top,
-        x:window.innerWidth*cfg.x, y:window.innerHeight*cfg.top/100,
+      var b={el:d,kind:cfg.k,w:cfg.size,topPct:cfg.top!=null?cfg.top:50,homeFrac:cfg.frac!=null?cfg.frac:(cfg.top!=null?cfg.top/100:.5),
+        x:window.innerWidth*cfg.x, y:window.innerHeight*(cfg.frac!=null?cfg.frac:(cfg.top||0)/100),
         vx:cfg.dir*cfg.cruise, vy:0, dir:cfg.dir, cruise:cfg.cruise,
         rot:Math.random()*50-25, baseRotV:(Math.random()*16+10)*(Math.random()<.5?-1:1), spin:0,
         phase:Math.random()*6.28, pulse:1, fleeCd:0, maxSp:520, front:!!front, ghost:false};
@@ -1700,10 +1712,40 @@ window.HBWorld=(function(){
     if(!layer) return;
     layer.innerHTML=''; physBuns=[];
     if(reduced) return;
-    if(isMobile) physBuild(MOB_CFG,true);
+    if(isMobile){ physBuild(MOB_CFG,true); requestAnimationFrame(physLayoutMobile); }
     else physBuild(DESK_CFG,false);
   }
-  /* --- указатель: движение, нажатия, свайпы, нажатия, свайпы --- */
+  /* мобильная привязка: булочки живут в координатах документа/модалки, а не viewport */
+  function physLayoutMobile(){
+    if(!isMobile || reduced || !layer) return;
+    var modalOpen = (typeof pageModal!=='undefined' && pageModal && pageModal.classList.contains('show'));
+    var box=$('.pm-box');
+    if(modalOpen && box){
+      if(layer.parentNode!==box) box.appendChild(layer);
+      layer.classList.add('in-modal');
+      physBoundsW=box.clientWidth||window.innerWidth;
+      physBoundsH=box.offsetHeight||box.scrollHeight||window.innerHeight;
+    } else {
+      if(layer.parentNode!==document.body) document.body.appendChild(layer);
+      layer.classList.remove('in-modal');
+      physBoundsW=window.innerWidth;
+      physBoundsH=document.documentElement.scrollHeight||window.innerHeight;
+    }
+    layer.style.height=physBoundsH+'px';
+    var n=physBuns.length||1;
+    physBuns.forEach(function(b,i){
+      b.homeFrac=Math.max(.03,Math.min(.97,(i+0.5)/n + (i%2? 0.02 : -0.015)));
+      b.y=b.homeFrac*physBoundsH;
+      if(!isFinite(b.vy)) b.vy=0;
+    });
+  }
+  var layT=null;
+  window.addEventListener('resize',function(){
+    clearTimeout(layT);
+    layT=setTimeout(function(){ if(isMobile) physLayoutMobile(); },200);
+  },{passive:true});
+  window.addEventListener('load',function(){ if(isMobile) physLayoutMobile(); });
+  /* --- указатель: движение, нажатия, свайпы --- */
   window.addEventListener('pointermove',function(e){
     var now=performance.now();
     var dtm=(now-pointer.t)/1000;
@@ -1730,7 +1772,7 @@ window.HBWorld=(function(){
     var b=downInfo.bun, tp=TYPES[b.kind];
     var dx=e.clientX-downInfo.x, dy=e.clientY-downInfo.y;
     var dist=Math.hypot(dx,dy), dur=performance.now()-downInfo.t;
-    var c=physCenter(b);
+    var _ur=b.el.getBoundingClientRect(); var c={x:_ur.left+_ur.width/2,y:_ur.top+_ur.height/2};
     if(dist>36 && dur<700){
       /* свайп: направление и сила — от жеста */
       var power=Math.min(680,240+dist*2.1);
@@ -1858,6 +1900,7 @@ window.HBWorld=(function(){
     var hh=document.querySelector('.hero h1'); if(hh) hh.classList.add('in');
   }
   function onOpen(id){
+    if(isMobile) requestAnimationFrame(function(){ physLayoutMobile(); });
     /* снимаем тайминги стаггера, чтобы появление в модалке было чистым */
     var target=document.getElementById(id);
     if(target) $$('.reveal',target).forEach(function(n){ n.style.transitionDelay=''; });
@@ -2011,6 +2054,7 @@ window.HBWorld=(function(){
   if(typeof pageModal!=='undefined' && pageModal) pageModal.addEventListener('scroll',pxReq,{passive:true});
   px();
   return {burst:burst,burstEl:burstEl,flyBun:flyBun,onOpen:onOpen,onReady:onReady,celebrate:celebrate,calcReact:calcReact,excite:excite,jump:jump,countUp:countUp,
+    onClose:function(){ if(isMobile) requestAnimationFrame(function(){ physLayoutMobile(); }); },
     physState:function(){ return physBuns.map(function(b){ return {kind:b.kind,x:Math.round(b.x),y:Math.round(b.y),vx:Math.round(b.vx),vy:Math.round(b.vy),spin:Math.round(b.spin),fleeCd:Math.round(b.fleeCd),down:downInfo?1:0}; }); },
     pointerState:function(){ return {x:pointer.x,y:pointer.y,vx:Math.round(pointer.vx),vy:Math.round(pointer.vy),downBun:downInfo&&downInfo.bun?1:0,downKind:downInfo&&downInfo.bun?downInfo.bun.kind:''}; }};
 })();
@@ -2024,11 +2068,13 @@ function adminFetch(path, opts){
 function maybeAdmin(){
   if(location.hash==='#admin'){
     $('#adminView').classList.add('open');
+    document.body.classList.add('admin-open');
     $('#siteMain').style.display='none';
     document.querySelector('header').style.display='none';
     if(adminPin) checkSession();
   } else {
     $('#adminView').classList.remove('open');
+    document.body.classList.remove('admin-open');
     $('#siteMain').style.display='';
     document.querySelector('header').style.display='';
   }
