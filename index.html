@@ -2081,7 +2081,7 @@ window.HBWorld=(function(){
   window.addEventListener('scroll',pxReq,{passive:true});
   if(typeof pageModal!=='undefined' && pageModal) pageModal.addEventListener('scroll',pxReq,{passive:true});
   px();
-  /* звук хлеба: hover (тихо) и клик/тап (громче) на интерактивных элементах и булочках */
+  /* звук хлеба: ТОЛЬКО на летающих булочках — hover тихо, клик/тап громче; на кнопках звука нет */
   var crunchAudio=$('#crunchAudio'), lastCrunchT=0, lastHoverEl=null;
   var crunchCtx=null, crunchBuf=null, crunchDecoding=false, crunchCount=0;
   function crunchInit(){
@@ -2125,19 +2125,19 @@ window.HBWorld=(function(){
       if(pr && pr.catch) pr.catch(function(){});
     }catch(e){}
   }
-  var hoverSel='a,button,input,select,textarea,label,.tile,.card,.who-card,.loc,.step-btn,.gal-item,.mslot,.mascot-img';
-    window.addEventListener('pointerover',function(e){
+  var bunSel='.bun--live,.bun--phys';
+  window.addEventListener('pointerover',function(e){
     if(e.pointerType && e.pointerType!=='mouse' && e.pointerType!=='pen') return;
-    var t=e.target && e.target.closest? e.target.closest(hoverSel):null;
+    var t=e.target && e.target.closest? e.target.closest(bunSel):null;
     if(t && t!==lastHoverEl){ lastHoverEl=t; crunch(.32,1.18+Math.random()*.12); }
     if(!t) lastHoverEl=null;
   },{passive:true});
   document.addEventListener('pointerdown',function(e){
-    var t=e.target && e.target.closest? e.target.closest(hoverSel+',.bun--live,.bun--phys'):null;
+    var t=e.target && e.target.closest? e.target.closest(bunSel):null;
     if(t) crunch(.85,.95+Math.random()*.15);
   },true);
   document.addEventListener('click',function(e){
-    var t=e.target && e.target.closest? e.target.closest('a,button,input,select,textarea,label,.tile,.card,.who-card,.loc,.step-btn,.gal-item,.bun--live,.mslot,.mascot-img'):null;
+    var t=e.target && e.target.closest? e.target.closest(bunSel):null;
     if(t) crunch(.85,.95+Math.random()*.15);
   },true);
   return {burst:burst,burstEl:burstEl,flyBun:flyBun,onOpen:onOpen,onReady:onReady,celebrate:celebrate,calcReact:calcReact,excite:excite,jump:jump,countUp:countUp,
