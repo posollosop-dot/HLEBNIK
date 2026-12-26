@@ -393,7 +393,7 @@ footer a:hover{color:var(--gold2)}
 /* ===== ЖИВОЙ МИР ХЛЕБНИКА: центральная анимационная система ===== */
 #siteMain{position:relative;z-index:2}
 footer{position:relative;z-index:2}
-#bunLayer{position:fixed;inset:0;z-index:1;pointer-events:none;overflow:hidden}
+#bunLayer{position:absolute;top:0;left:0;width:100%;z-index:1;pointer-events:none;overflow:hidden}
 .bun{position:absolute;left:0;top:20%;will-change:transform;animation:driftR var(--dur,70s) linear infinite;animation-delay:var(--delay,0s)}
 .bun.to-left{animation-name:driftL}
 .bun svg{width:100%;height:100%;display:block;filter:drop-shadow(0 12px 16px rgba(122,74,33,.28))}
@@ -1595,13 +1595,16 @@ window.HBWorld=(function(){
     acrobat: {mass:1.1,reactR:152, fleeR:70, fleeVel:325, spin:480, hop:-155}
   };
   var DESK_CFG=[
-    {t:'croissant',k:'timid',  depth:'far', size:62, top:14,x:.06,dir:1, cruise:58},
-    {t:'loaf',     k:'heavy',  depth:'mid', size:92, top:64,x:.55,dir:1, cruise:34},
-    {t:'baguette', k:'acrobat',depth:'far', size:86, top:82,x:.72,dir:-1,cruise:44},
-    {t:'muffin',   k:'jumper', depth:'mid', size:78, top:28,x:.35,dir:-1,cruise:52},
-    {t:'donut',    k:'heavy',  depth:'near',size:112,top:7, x:.82,dir:1, cruise:30},
-    {t:'wheat',    k:'timid',  depth:'mid', size:68, top:46,x:.16,dir:1, cruise:62},
-    {t:'croissant',k:'acrobat',depth:'near',size:100,top:78,x:.45,dir:-1,cruise:48}
+    {t:'croissant',k:'timid',  depth:'far', size:58, frac:.05,x:.05,dir:1, cruise:40},
+    {t:'donut',    k:'heavy',  depth:'near',size:100,frac:.12,x:.82,dir:1, cruise:26},
+    {t:'loaf',     k:'heavy',  depth:'mid', size:86, frac:.22,x:.55,dir:1, cruise:30},
+    {t:'muffin',   k:'jumper', depth:'mid', size:72, frac:.32,x:.30,dir:-1,cruise:42},
+    {t:'baguette', k:'acrobat',depth:'far', size:80, frac:.42,x:.75,dir:-1,cruise:36},
+    {t:'wheat',    k:'timid',  depth:'mid', size:62, frac:.52,x:.15,dir:1, cruise:46},
+    {t:'croissant',k:'acrobat',depth:'near',size:92, frac:.62,x:.48,dir:-1,cruise:38},
+    {t:'donut',    k:'timid',  depth:'far', size:60, frac:.72,x:.88,dir:1, cruise:44},
+    {t:'loaf',     k:'jumper', depth:'mid', size:78, frac:.83,x:.35,dir:1, cruise:34},
+    {t:'muffin',   k:'heavy',  depth:'far', size:84, frac:.93,x:.65,dir:-1,cruise:28}
   ];
   var MOB_CFG=[
     {t:'croissant',k:'timid',  size:58,frac:.06,x:.14,dir:1, cruise:62},
@@ -1696,7 +1699,7 @@ window.HBWorld=(function(){
       b.rot+=(b.baseRotV+b.spin)*dt;
       b.pulse+=(1-b.pulse)*Math.min(1,6*dt);
       /* --- мобильный фронт: над важным элементом булочка «призрачная» и не удирает --- */
-      if(b.front && (physFrame+idx)%15===0){
+      if(b.front && isMobile && (physFrame+idx)%15===0){
         var els=document.elementsFromPoint(cc.x,cc.y);
         var hit=null;
         for(var ei=0;ei<els.length;ei++){ if(!els[ei].closest || !els[ei].closest('.bun')){ hit=els[ei]; break; } }
@@ -1717,7 +1720,7 @@ window.HBWorld=(function(){
       var b={el:d,kind:cfg.k,w:cfg.size,topPct:cfg.top!=null?cfg.top:50,homeFrac:cfg.frac!=null?cfg.frac:(cfg.top!=null?cfg.top/100:.5),
         x:window.innerWidth*cfg.x, y:window.innerHeight*(cfg.frac!=null?cfg.frac:(cfg.top||0)/100),
         vx:cfg.dir*cfg.cruise, vy:0, dir:cfg.dir, cruise:cfg.cruise,
-        rot:Math.random()*50-25, baseRotV:(Math.random()*16+10)*(Math.random()<.5?-1:1), spin:0,
+        rot:Math.random()*50-25, baseRotV:(Math.random()*12+6)*(Math.random()<.5?-1:1), spin:0,
         phase:Math.random()*6.28, pulse:1, fleeCd:0, maxSp:520, front:!!front, ghost:false};
       d.dataset.dir=String(cfg.dir);
       layer.appendChild(d);
@@ -1731,14 +1734,14 @@ window.HBWorld=(function(){
     layer.innerHTML=''; physBuns=[];
     if(reduced) return;
     if(isMobile){ physBuild(MOB_CFG,true); requestAnimationFrame(physLayoutMobile); }
-    else physBuild(DESK_CFG,false);
+    else { physBuild(DESK_CFG,true); requestAnimationFrame(physLayoutMobile); }
   }
   /* мобильная привязка: булочки живут в координатах документа/модалки, а не viewport */
   function physLayoutMobile(){
-    if(!isMobile || reduced || !layer) return;
+    if(reduced || !layer) return;
     var modalOpen = (typeof pageModal!=='undefined' && pageModal && pageModal.classList.contains('show'));
     var box=$('.pm-box');
-    if(modalOpen && box){
+    if(isMobile && modalOpen && box){
       if(layer.parentNode!==box) box.appendChild(layer);
       layer.classList.add('in-modal');
       physBoundsW=box.clientWidth||window.innerWidth;
@@ -1760,9 +1763,9 @@ window.HBWorld=(function(){
   var layT=null;
   window.addEventListener('resize',function(){
     clearTimeout(layT);
-    layT=setTimeout(function(){ if(isMobile) physLayoutMobile(); },200);
+    layT=setTimeout(function(){ physLayoutMobile(); },200);
   },{passive:true});
-  window.addEventListener('load',function(){ if(isMobile) physLayoutMobile(); });
+  window.addEventListener('load',function(){ physLayoutMobile(); });
   /* --- указатель: движение, нажатия, свайпы --- */
   window.addEventListener('pointermove',function(e){
     var now=performance.now();
@@ -1918,7 +1921,7 @@ window.HBWorld=(function(){
     var hh=document.querySelector('.hero h1'); if(hh) hh.classList.add('in');
   }
   function onOpen(id){
-    if(isMobile) requestAnimationFrame(function(){ physLayoutMobile(); });
+    requestAnimationFrame(function(){ physLayoutMobile(); });
     /* снимаем тайминги стаггера, чтобы появление в модалке было чистым */
     var target=document.getElementById(id);
     if(target) $$('.reveal',target).forEach(function(n){ n.style.transitionDelay=''; });
@@ -2072,7 +2075,7 @@ window.HBWorld=(function(){
   if(typeof pageModal!=='undefined' && pageModal) pageModal.addEventListener('scroll',pxReq,{passive:true});
   px();
   return {burst:burst,burstEl:burstEl,flyBun:flyBun,onOpen:onOpen,onReady:onReady,celebrate:celebrate,calcReact:calcReact,excite:excite,jump:jump,countUp:countUp,
-    onClose:function(){ if(isMobile) requestAnimationFrame(function(){ physLayoutMobile(); }); },
+    onClose:function(){ requestAnimationFrame(function(){ physLayoutMobile(); }); },
     physState:function(){ return physBuns.map(function(b){ return {kind:b.kind,x:Math.round(b.x),y:Math.round(b.y),vx:Math.round(b.vx),vy:Math.round(b.vy),spin:Math.round(b.spin),fleeCd:Math.round(b.fleeCd),down:downInfo?1:0}; }); },
     pointerState:function(){ return {x:pointer.x,y:pointer.y,vx:Math.round(pointer.vx),vy:Math.round(pointer.vy),downBun:downInfo&&downInfo.bun?1:0,downKind:downInfo&&downInfo.bun?downInfo.bun.kind:''}; }};
 })();
