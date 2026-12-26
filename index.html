@@ -505,6 +505,50 @@ h1,h2{transition:letter-spacing .5s ease}
 }
 .bun.squish .bun-in{animation:squishEl .55s cubic-bezier(.3,1.6,.4,1)!important}
 @keyframes squishEl{0%{transform:scale(1,1)}25%{transform:scale(1.3,.66)}45%{transform:scale(.8,1.24)}65%{transform:scale(1.12,.88)}82%{transform:scale(.95,1.05)}100%{transform:scale(1,1)}}
+
+/* ===== ЖИВОЙ МИР v2: заголовки по словам, кино-раскрытие фото, карточки++, мука, wink ===== */
+.w{display:inline-block;overflow:hidden;vertical-align:bottom;padding-bottom:.14em;margin-bottom:-.14em}
+.wi{display:inline-block;transform:translateY(115%);transition:transform .65s cubic-bezier(.2,.8,.3,1);will-change:transform}
+.ahead.in .wi{transform:none}
+.gal-item,.places-img{transition:opacity .7s ease,transform .7s ease,clip-path .9s ease}
+.gal-item:not(.in),.places-img:not(.in){clip-path:inset(0 0 100% 0 round 26px)}
+.flour{position:absolute;width:76px;height:76px;border-radius:50%;background:radial-gradient(circle,rgba(255,251,240,.9),transparent 65%);opacity:0;animation:flourPuff .8s ease-out forwards;pointer-events:none}
+@keyframes flourPuff{0%{opacity:0;transform:translate(-50%,-50%) scale(.4)}25%{opacity:.95}100%{opacity:0;transform:translate(-50%,-75%) scale(1.7)}}
+.grain{position:absolute;left:0;width:9px;height:13px;border-radius:50%/60% 60% 40% 40%;background:var(--gold2);box-shadow:inset -1px -2px 3px rgba(122,74,33,.45);opacity:0;animation:flyAcross 1.25s cubic-bezier(.3,.7,.3,1) forwards;pointer-events:none}
+.card,.who-card{position:relative}
+.card-more{max-height:0;overflow:hidden;opacity:0;transition:max-height .5s ease,opacity .4s ease}
+.card.open .card-more,.who-card.open .card-more{max-height:190px;opacity:1;margin-top:14px;padding-top:14px;border-top:1px dashed var(--line)}
+.card-more p{font-size:13.5px}
+.card-more-btn{margin-top:10px;padding:10px 18px;font-size:13.5px}
+.card-peek{position:absolute;top:-24px;right:-8px;width:58px;height:58px;z-index:3;pointer-events:none;transform:translateY(10px) rotate(6deg);transition:transform .4s cubic-bezier(.2,.9,.3,1.25);animation:peekBob 3.4s ease-in-out infinite}
+.card:hover .card-peek,.card.open .card-peek{transform:translateY(0) rotate(0deg)}
+.card-peek img{width:100%;height:100%;border-radius:50%;object-fit:cover;border:3px solid #fff;box-shadow:0 10px 22px rgba(30,42,58,.28);background:var(--sand)}
+@keyframes peekBob{0%,100%{margin-top:0}50%{margin-top:-5px}}
+.mslot .ms-img{position:relative}
+.mslot .ms-img:after{content:"✦";position:absolute;left:55%;top:20%;color:var(--gold);font-size:21px;opacity:0;transform:scale(.4) rotate(-10deg);transition:all .25s;text-shadow:0 1px 3px rgba(122,74,33,.45);pointer-events:none}
+.mslot.excited .ms-img:after{opacity:1;transform:scale(1) rotate(15deg)}
+.mascot.excited:after{content:"✦";position:absolute;left:57%;top:23%;color:var(--gold);font-size:27px;z-index:4;text-shadow:0 2px 6px rgba(30,42,58,.35);animation:starPop .5s ease;pointer-events:none}
+@keyframes starPop{from{opacity:0;transform:scale(.3) rotate(-20deg)}to{opacity:1;transform:scale(1) rotate(12deg)}}
+@keyframes ecoIn{from{opacity:0;transform:translateY(18px) rotateX(14deg) scale(.97)}to{opacity:1;transform:none}}
+#ecoGrid .eco-card{animation:ecoIn .55s cubic-bezier(.2,.9,.3,1.2) both}
+#ecoGrid .eco-card:nth-child(2){animation-delay:.08s}
+#ecoGrid .eco-card:nth-child(3){animation-delay:.16s}
+#ecoGrid .eco-card:nth-child(4){animation-delay:.24s}
+#ecoGrid .eco-card:nth-child(5){animation-delay:.32s}
+#ecoGrid .eco-card:nth-child(6){animation-delay:.4s}
+.loc-list.go .loc{animation:locIn .45s cubic-bezier(.2,.9,.3,1.15) both}
+@keyframes locIn{from{opacity:0;transform:translateX(-18px)}to{opacity:1;transform:none}}
+.loc-list.go .loc:nth-child(2){animation-delay:.04s}
+.loc-list.go .loc:nth-child(3){animation-delay:.08s}
+.loc-list.go .loc:nth-child(4){animation-delay:.12s}
+.loc-list.go .loc:nth-child(5){animation-delay:.16s}
+.loc-list.go .loc:nth-child(6){animation-delay:.2s}
+.loc-list.go .loc:nth-child(7){animation-delay:.24s}
+.loc-list.go .loc:nth-child(8){animation-delay:.28s}
+.loc-list.go .loc:nth-child(9){animation-delay:.32s}
+body.lite .hero-store img,body.lite .places-img img,body.lite .gal-item img{animation:none}
+body.lite .sec-bun{display:none}
+
 @media(prefers-reduced-motion:reduce){
   *,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
   html{scroll-behavior:auto}
@@ -1497,6 +1541,7 @@ window.HBWorld=(function(){
   var stored=null; try{ stored=localStorage.getItem('hb_motion'); }catch(e){}
   var enabled = (stored==='off' || reduced)? false : true;
   var counted=false, lastCalcReact=0, lastMobile=isMobile;
+  try{ if((navigator.hardwareConcurrency||8)<=2 || (navigator.deviceMemory && navigator.deviceMemory<=2)) document.body.classList.add('lite'); }catch(e){}
   var FLY=['croissant','wheat','donut','muffin','baguette','loaf'];
   function svgUse(t){ return '<svg viewBox="0 0 120 120" aria-hidden="true"><use href="#bk-'+t+'"/></svg>'; }
   function applyEnabled(){
@@ -1605,6 +1650,9 @@ window.HBWorld=(function(){
   function burst(x,y,n){
     if(!fx || !enabled || reduced) return;
     n=n||12;
+    var fl=document.createElement('span'); fl.className='flour';
+    fl.style.left=x+'px'; fl.style.top=y+'px';
+    fx.appendChild(fl); setTimeout(function(){ fl.remove(); },900);
     for(var i=0;i<n;i++){
       var c=document.createElement('span');
       c.className='crumb'+(i%3===0?' alt':(i%3===1?' light':''));
@@ -1638,6 +1686,13 @@ window.HBWorld=(function(){
     el.innerHTML=svgUse(FLY[Math.floor(Math.random()*FLY.length)]);
     fx.appendChild(el);
     setTimeout(function(){ el.remove(); },1400);
+    for(var gi=0; gi<5; gi++){
+      var gr=document.createElement('span'); gr.className='grain';
+      gr.style.top=(8+Math.random()*20+gi*1.6)+'%';
+      gr.style.animationDelay=(gi*0.09)+'s';
+      fx.appendChild(gr);
+      (function(g){ setTimeout(function(){ g.remove(); },1700); })(gr);
+    }
   }
   /* маскот: реакции */
   function jump(el){
@@ -1688,6 +1743,7 @@ window.HBWorld=(function(){
   function onReady(){
     countUp(false);
     excite('#heroMascot');
+    var hh=document.querySelector('.hero h1'); if(hh) hh.classList.add('in');
   }
   function onOpen(id){
     /* снимаем тайминги стаггера, чтобы появление в модалке было чистым */
@@ -1699,7 +1755,8 @@ window.HBWorld=(function(){
       calc();
       setTimeout(function(){ excite('#econMascotSlot'); },350);
     }
-    if(id==='places'){ countUp(true); setTimeout(function(){ excite('#placesMascotSlot'); },400); }
+    if(id==='places'){ countUp(true); setTimeout(function(){ excite('#placesMascotSlot'); },400);
+      var ll=$('#locList'); if(ll){ ll.classList.remove('go'); void ll.offsetWidth; ll.classList.add('go'); } }
     if(id==='steps'){ setTimeout(function(){ excite('#stepsMascotSlot'); },350); }
     if(id==='lead'){
       var lm=$('.lead-mascot img');
@@ -1739,10 +1796,66 @@ window.HBWorld=(function(){
   /* карточки: клик по why-карточке — крошки и прыжок иконки */
   $$('.card').forEach(function(card){
     card.addEventListener('click',function(){
+      card.classList.toggle('open');
       burstEl(card.querySelector('.ic')||card,8);
       excite('#whyMascotSlot');
     });
   });
+  $$('.who-card').forEach(function(card){
+    card.addEventListener('click',function(){
+      card.classList.toggle('open');
+      burstEl(card.querySelector('.emoji-badge')||card,8);
+      excite('#who .mslot');
+    });
+  });
+  /* раскрывающиеся детали карточек + маскот из-за края первой why-карточки */
+  var MORE_HTML='<div class="card-more"><p>Подробнее об этом — в презентации франшизы: условия под ваш город и формат пришлёт менеджер.</p><button type="button" class="btn btn-gold card-more-btn">Получить презентацию <span class="arr">→</span></button></div>';
+  $$('.card,.who-card').forEach(function(c){ if(!c.querySelector('.card-more')) c.insertAdjacentHTML('beforeend',MORE_HTML); });
+  document.addEventListener('click',function(e){
+    var b=e.target.closest? e.target.closest('.card-more-btn'):null;
+    if(b){ e.stopPropagation(); setIntent('presentation',true); }
+  },true);
+  var firstCard=document.querySelector('#why .card');
+  if(firstCard && srcImg){
+    var pk=document.createElement('span'); pk.className='card-peek'; pk.setAttribute('aria-hidden','true');
+    var pim=srcImg.cloneNode(); pim.removeAttribute('id'); pim.alt='';
+    pk.appendChild(pim); firstCard.appendChild(pk);
+  }
+  /* заголовки раскрываются по словам при прокрутке/открытии раздела */
+  if(!reduced){
+    function splitWords(el){
+      if(!el || el.dataset.split) return;
+      el.dataset.split='1';
+      var idx=0;
+      function walk(node){
+        Array.prototype.slice.call(node.childNodes).forEach(function(n){
+          if(n.nodeType===3){
+            var frag=document.createDocumentFragment();
+            String(n.textContent).split(/(\s+)/).forEach(function(part){
+              if(!part) return;
+              if(/^\s+$/.test(part)){ frag.appendChild(document.createTextNode(' ')); }
+              else{
+                var w=document.createElement('span'); w.className='w';
+                var wi=document.createElement('span'); wi.className='wi'; wi.textContent=part;
+                wi.style.transitionDelay=(idx*55)+'ms'; idx++;
+                w.appendChild(wi); frag.appendChild(w);
+              }
+            });
+            node.replaceChild(frag,n);
+          } else if(n.nodeType===1){ walk(n); }
+        });
+      }
+      walk(el);
+      el.classList.add('ahead');
+    }
+    $$('.sec-head h2, .tiles h2, .lead-side h2').forEach(function(h){ try{ splitWords(h); }catch(e){} });
+    var heroH=document.querySelector('.hero h1');
+    if(heroH){ try{ splitWords(heroH); }catch(e){} heroH.classList.add('hero-h'); }
+    if('IntersectionObserver' in window){
+      var io2=new IntersectionObserver(function(es){ es.forEach(function(en){ if(en.isIntersecting){ en.target.classList.add('in'); io2.unobserve(en.target); } }); },{threshold:.35});
+      $$('.ahead:not(.hero-h)').forEach(function(h){ io2.observe(h); });
+    } else { $$('.ahead').forEach(function(h){ h.classList.add('in'); }); }
+  }
   /* пар над фотографиями */
   $$('.gal-item,.places-img,.hero-store').forEach(function(fig){
     if(fig.querySelector('.steam')) return;
