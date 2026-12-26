@@ -242,6 +242,10 @@ button.loc.sel{border-color:var(--orange);box-shadow:0 0 0 2px rgba(242,118,46,.
 .map-count{background:var(--ink);color:var(--cream);border-radius:999px;padding:7px 16px;font-size:13.5px;font-weight:800}
 .map-count b{color:var(--gold2)}
 .map-box{position:relative;border-radius:26px;overflow:hidden;border:1px solid var(--line);box-shadow:var(--shadow);background:#FBF3E2}
+.map-box:before{content:'Загружаем карту Google…';position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--muted);font-weight:700;font-size:15px;text-align:center;padding:20px}
+.gmap{position:relative;z-index:1}
+.gmap{width:100%;height:440px;border:0;display:block}
+@media(max-width:640px){.gmap{height:340px}}
 #hbMap{display:block;width:100%;height:auto;touch-action:none;cursor:grab}
 #hbMap:active{cursor:grabbing}
 .map-ctrl{position:absolute;right:12px;top:12px;display:flex;gap:6px;z-index:3}
@@ -569,21 +573,16 @@ footer a:hover{color:var(--gold2)}
     <div class="map-wrap reveal">
       <div class="map-head"><h3>Пекарни «Хлебник» на карте Санкт-Петербурга</h3><span class="map-count"><b data-loc-count>35</b> точек</span></div>
       <div class="map-box">
-        <svg id="hbMap" viewBox="0 0 800 500" role="img" aria-label="Карта Санкт-Петербурга с адресами пекарен Хлебник"></svg>
-        <div class="map-ctrl">
-          <button id="mapZoomIn" type="button" aria-label="Приблизить карту">+</button>
-          <button id="mapZoomOut" type="button" aria-label="Отдалить карту">−</button>
-          <button id="mapReset" class="wide" type="button">Весь город</button>
-        </div>
+        <iframe id="gmap" class="gmap" title="Карта пекарен Хлебник в Санкт-Петербурге — Google Maps" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen src="https://www.google.com/maps?q=59.94,30.314&z=11&output=embed"></iframe>
       </div>
       <div class="map-pop" id="mapPop" hidden>
         <div><div class="mp-addr" id="mapPopAddr"></div><div class="mp-sub" id="mapPopSub"></div></div>
         <div class="mp-btns">
-          <a class="btn btn-primary" id="mapRouteBtn" href="#" target="_blank" rel="noopener" style="padding:11px 22px;font-size:14.5px">Построить маршрут <span class="arr">→</span></a>
+          <a class="btn btn-primary" id="mapRouteBtn" href="https://www.google.com/maps/dir/?api=1&destination=59.9701742,30.4022202" target="_blank" rel="noopener" style="padding:11px 22px;font-size:14.5px">Построить маршрут <span class="arr">→</span></a>
           <button class="btn btn-ghost" id="mapOrderBtn" type="button" style="padding:11px 22px;font-size:14.5px">Хочу пекарню в своём городе</button>
         </div>
       </div>
-      <p class="map-src">Адреса собраны из открытого списка пекарен сети «Хлебник» в Санкт-Петербурге (официальный сайт франшизы fr.xleb.ru и справочники; координаты — OpenStreetMap). Схематичная карта: метки стоят по координатам адресов. Полный список точек сети уточняйте у менеджера.</p>
+      <p class="map-src">Адреса собраны из открытого списка пекарен сети «Хлебник» в Санкт-Петербурге (официальный сайт франшизы fr.xleb.ru и справочники; координаты — OpenStreetMap). Карта — Google Maps: клик по адресу в списке центрирует карту на пекарне. Координаты адресов — OpenStreetMap. Полный список точек сети уточняйте у менеджера.</p>
     </div>
     <div class="places-grid">
       <figure class="places-img reveal">
@@ -912,31 +911,8 @@ function locWithCoords(l){
   return {city:l.city||'',address:l.address||'',note:l.note||'',lat:c[0],lon:c[1]};
 }
 function renderMap(locs){
-  var svg=$('#hbMap'); if(!svg) return;
-  var riverPts=MAP_RIVER.map(function(p){return proj(p[1],p[0]).join(',')}).join(' ');
-  var river2=MAP_RIVER2.map(function(p){return proj(p[1],p[0]).join(',')}).join(' ');
-  var pins=locs.map(function(l,i){
-    if(l.lat==null||l.lon==null) return '';
-    var xy=proj(l.lat,l.lon);
-    return '<g class="pin'+(i===mapState.sel?' sel':'')+'" data-i="'+i+'" transform="translate('+xy[0].toFixed(1)+','+xy[1].toFixed(1)+')">'
-      +'<circle class="halo" r="10" fill="none" stroke="#F2762E" stroke-width="3"/>'
-      +'<circle r="11" fill="#F2762E" stroke="#FFF6E9" stroke-width="2.5"/>'
-      +'<text y="4.5" text-anchor="middle" font-size="12" font-weight="900" fill="#fff" font-family="inherit">Х</text>'
-      +'<title>'+esc(l.address)+'</title></g>';
-  }).join('');
-  svg.innerHTML='<defs><pattern id="gridp" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="rgba(30,42,58,.07)" stroke-width="1"/></pattern></defs>'
-    +'<rect x="0" y="0" width="800" height="500" fill="#FBF3E2"/>'
-    +'<rect x="0" y="0" width="800" height="500" fill="url(#gridp)"/>'
-    +'<polyline points="'+riverPts+'" fill="none" stroke="#BFE0EE" stroke-width="13" stroke-linejoin="round" stroke-linecap="round"/>'
-    +'<polyline points="'+riverPts+'" fill="none" stroke="#8FC6DE" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>'
-    +'<polyline points="'+river2+'" fill="none" stroke="#BFE0EE" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>'
-    +'<ellipse cx="'+proj(59.975,30.245)[0]+'" cy="'+proj(59.975,30.245)[1]+'" rx="34" ry="12" fill="#DCE8C8"/>'
-    +'<ellipse cx="'+proj(59.99,30.29)[0]+'" cy="'+proj(59.99,30.29)[1]+'" rx="42" ry="14" fill="#DCE8C8"/>'
-    +'<ellipse cx="'+proj(59.885,30.42)[0]+'" cy="'+proj(59.885,30.42)[1]+'" rx="30" ry="11" fill="#DCE8C8"/>'
-    +'<text x="34" y="120" font-size="15" font-weight="700" fill="#5E93AC" font-family="inherit">Финский залив</text>'
-    +'<text x="430" y="120" font-size="15" font-weight="700" fill="#B49B6B" font-family="inherit">Санкт-Петербург</text>'
-    +'<g id="mapG">'+pins+'</g>';
-  applyMapTransform();
+  var frame=$('#gmap'); if(!frame) return;
+  frame.src='https://www.google.com/maps?q=59.94,30.314&z=11&output=embed';
 }
 function applyMapTransform(){
   var g=document.getElementById('mapG'); if(!g) return;
@@ -952,14 +928,12 @@ function selectLoc(i,focus){
   $('#mapPopAddr').textContent='Пекарня «Хлебник» — '+(l.address||l.city);
   $('#mapPopSub').textContent=(l.city? l.city+' · ':'')+(l.note||'');
   if(l.lat!=null){
-    $('#mapRouteBtn').href='https://yandex.ru/maps/?rtext=~'+l.lat+','+l.lon+'&rttype=auto&text='+encodeURIComponent('Хлебник, '+l.address);
+    $('#mapRouteBtn').href='https://www.google.com/maps/dir/?api=1&destination='+l.lat+','+l.lon;
   }
   pop.hidden=false;
   if(focus && l.lat!=null){
-    var xy=proj(l.lat,l.lon);
-    mapState.k=Math.max(mapState.k,1.7);
-    mapState.x=400-xy[0]*mapState.k; mapState.y=250-xy[1]*mapState.k;
-    applyMapTransform();
+    var frame=$('#gmap');
+    if(frame) frame.src='https://www.google.com/maps?q='+l.lat+','+l.lon+'&z=15&output=embed';
   }
   track('map_select_loc');
 }
@@ -987,31 +961,8 @@ function renderLocations(){
   }
 }
 (function initMapControls(){
-  var svg=$('#hbMap'); if(!svg) return;
-  $('#mapZoomIn').addEventListener('click',function(){ mapState.k=Math.min(4,mapState.k*1.4); mapState.x=400-(400-mapState.x)*(mapState.k/(mapState.k/1.4)); applyMapTransform(); });
-  $('#mapZoomOut').addEventListener('click',function(){ mapState.k=Math.max(1,mapState.k/1.4); applyMapTransform(); });
-  $('#mapReset').addEventListener('click',function(){ mapState.k=1; mapState.x=0; mapState.y=0; applyMapTransform(); });
-  $('#mapOrderBtn').addEventListener('click',function(){ setIntent('general',false); openModal('lead'); });
-  var drag=null;
-  svg.addEventListener('pointerdown',function(e){
-    drag={x:e.clientX,y:e.clientY,moved:0};
-    try{ svg.setPointerCapture(e.pointerId); }catch(err){}
-  });
-  svg.addEventListener('pointermove',function(e){
-    if(!drag) return;
-    var dx=e.clientX-drag.x, dy=e.clientY-drag.y;
-    drag.moved=Math.max(drag.moved, Math.abs(dx)+Math.abs(dy));
-    var rect=svg.getBoundingClientRect(); var scaleX=800/rect.width, scaleY=500/rect.height;
-    mapState.x+=dx*scaleX; mapState.y+=dy*scaleY;
-    drag.x=e.clientX; drag.y=e.clientY;
-    applyMapTransform();
-  });
-  svg.addEventListener('pointerup',function(e){
-    var wasDrag=drag && drag.moved>6; drag=null;
-    if(wasDrag) return;
-    var pin=e.target.closest? e.target.closest('.pin') : null;
-    if(pin) selectLoc(parseInt(pin.getAttribute('data-i'),10), false);
-  });
+  var ob=$('#mapOrderBtn');
+  if(ob) ob.addEventListener('click',function(){ setIntent('general',false); openModal('lead'); });
 })();
 function esc(v){ return (v==null?'':String(v)).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 
