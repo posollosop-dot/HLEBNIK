@@ -1,0 +1,10 @@
+{
+  "name": "hlebnik-franchise",
+  "private": true,
+  "type": "module",
+  "scripts": { "start": "python3 server.py" },
+  "dependencies": {
+    "@neondatabase/serverless": "^0.10.4"
+  },
+  "engines": { "node": ">=18" }
+}
