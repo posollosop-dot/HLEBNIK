@@ -552,6 +552,13 @@ body.lite .hero-store img,body.lite .places-img img,body.lite .gal-item img{anim
 body.lite .sec-bun{display:none}
 
 .bun--phys{animation:none!important;transition:opacity .3s ease;top:0;left:0}
+.eco-strip{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);padding:20px 24px;box-shadow:0 8px 24px rgba(30,42,58,.06);margin-top:26px;animation:ecoIn .55s cubic-bezier(.2,.9,.3,1.2) both}
+.eco-strip .es-empty{font-size:15.5px;font-weight:700;color:var(--ink);line-height:1.55;margin:0}
+.eco-strip .es-row{display:flex;justify-content:space-between;gap:14px;padding:10px 0;border-bottom:1px dashed var(--line);font-size:15px}
+.eco-strip .es-row:last-of-type{border-bottom:0}
+.eco-strip .es-k{color:var(--muted);font-weight:700}
+.eco-strip .es-v{font-weight:900;text-align:right}
+.eco-strip .es-note{font-size:13.5px;color:var(--muted);margin:10px 0 0;line-height:1.5}
 @media(prefers-reduced-motion:reduce){
   *,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
   html{scroll-behavior:auto}
@@ -744,7 +751,6 @@ body.lite .sec-bun{display:none}
       <h2>Цифры — честно, <span class="hl">без обещаний</span></h2>
       <p>Паушальный взнос, инвестиции и роялти зависят от формата пекарни. Актуальные условия менеджер пришлёт в презентации под ваш город и помещение.</p>
     </div>
-    <div class="eco-grid" id="ecoGrid"></div>
     <div class="mslot st-point" id="econMascotSlot"><span class="ms-img"></span><span class="spark" aria-hidden="true">✦</span><div class="ms-bub" id="econMascotText">А здесь считаем на ваших цифрах — честно, без обещаний. Крутите значения!</div></div>
     <div class="calc reveal">
       <div>
@@ -774,6 +780,8 @@ body.lite .sec-bun{display:none}
       </div>
       <p class="calc-disclaimer">Расчёт иллюстративный: не учитывает налоги, ФОТ, себестоимость сверх маржи, сезонность и локальные условия. Он не является гарантией прибыли или окупаемости. Точные параметры франшизы — в презентации и договоре.</p>
     </div>
+    <div class="eco-grid eco-strip" id="ecoGrid"></div>
+  
   </div>
 </section>
 
@@ -1106,12 +1114,22 @@ var ECO_FIELDS=[
 ];
 function renderEconomics(){
   var grid=$('#ecoGrid'); if(!grid) return;
-  grid.innerHTML = ECO_FIELDS.map(function(f){
+  var filled=[], emptyLabels=[];
+  ECO_FIELDS.forEach(function(f){
     var v=(SETTINGS.economics&&SETTINGS.economics[f.k]||'').trim();
-    return '<div class="eco-card reveal in"><div class="k">'+f.t+'</div>'+
-      (v? '<div class="v">'+esc(v)+'</div>' : '<div class="v empty">Уточняйте в презентации</div>')+
-      '<div class="d">'+f.d+'</div></div>';
-  }).join('');
+    if(v) filled.push('<div class="es-row"><span class="es-k">'+esc(f.t)+'</span><span class="es-v">'+esc(v)+'</span></div>');
+    else emptyLabels.push(f.t);
+  });
+  var html=filled.join('');
+  if(emptyLabels.length){
+    if(!filled.length){
+      html+='<p class="es-empty">Точные цифры инвестиций, паушального взноса, роялти и требований зависят от формата — их пришлёт менеджер в презентации под ваш город.</p>';
+    } else {
+      html+='<p class="es-note">Остальные условия ('+esc(emptyLabels.join(', ').toLowerCase())+') — уточняйте в презентации.</p>';
+    }
+  }
+  grid.className='eco-strip';
+  grid.innerHTML=html;
 }
 var LOC_COORDS={};
 (FALLBACK.locations||[]).forEach(function(l){ if(l.address&&l.lat) LOC_COORDS[l.address]=[l.lat,l.lon]; });
