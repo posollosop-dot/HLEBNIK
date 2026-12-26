@@ -549,6 +549,7 @@ h1,h2{transition:letter-spacing .5s ease}
 body.lite .hero-store img,body.lite .places-img img,body.lite .gal-item img{animation:none}
 body.lite .sec-bun{display:none}
 
+.bun--phys{animation:none!important;transition:opacity .3s ease;top:0;left:0}
 @media(prefers-reduced-motion:reduce){
   *,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
   html{scroll-behavior:auto}
@@ -1562,75 +1563,186 @@ window.HBWorld=(function(){
     {t:'muffin',   depth:'mid',size:66,top:68,dur:64,delay:-32,dy:-4,inner:'hop',idur:5.5,o:.75},
     {t:'donut',    depth:'mid',size:84,top:42,dur:80,delay:-50,dy:2,inner:'spin',idur:30,o:.65}
   ];
-  var liveBuns=[], liveRAF=false, lastLiveT=0;
-  var LIVE_M=[
-    {t:'croissant',size:62,top:15,x:.12,dir:1, speed:64,rotV:16,o:.95},
-    {t:'donut',    size:84,top:42,x:.58,dir:-1,speed:52,rotV:12,o:.95},
-    {t:'muffin',   size:70,top:70,x:.82,dir:1, speed:76,rotV:-20,o:.95}
+  /* ===== ФИЗИКА ВЫПЕЧКИ: единая модель HBWorld (масса, инерция, отталкивание, кувырки) ===== */
+  var physBuns=[], physRAF=false, physLastT=0, physFrame=0;
+  var pointer={x:-9999,y:-9999,vx:0,vy:0,t:0};
+  var downInfo=null;
+  var TYPES={
+    timid:   {mass:.7, reactR:168, fleeR:74, fleeVel:350, spin:250, hop:-75},
+    heavy:   {mass:2.1,reactR:138, fleeR:62, fleeVel:320, spin:95,  hop:-32},
+    jumper:  {mass:1.0,reactR:152, fleeR:70, fleeVel:335, spin:205, hop:-215},
+    acrobat: {mass:1.1,reactR:152, fleeR:70, fleeVel:325, spin:480, hop:-155}
+  };
+  var DESK_CFG=[
+    {t:'croissant',k:'timid',  depth:'far', size:62, top:14,x:.06,dir:1, cruise:58},
+    {t:'loaf',     k:'heavy',  depth:'mid', size:92, top:64,x:.55,dir:1, cruise:34},
+    {t:'baguette', k:'acrobat',depth:'far', size:86, top:82,x:.72,dir:-1,cruise:44},
+    {t:'muffin',   k:'jumper', depth:'mid', size:78, top:28,x:.35,dir:-1,cruise:52},
+    {t:'donut',    k:'heavy',  depth:'near',size:112,top:7, x:.82,dir:1, cruise:30},
+    {t:'wheat',    k:'timid',  depth:'mid', size:68, top:46,x:.16,dir:1, cruise:62},
+    {t:'croissant',k:'acrobat',depth:'near',size:100,top:78,x:.45,dir:-1,cruise:48}
   ];
-  function positionLive(b,t){
-    var bobY=Math.sin(t/900+b.phase)*9;
-    b.el.style.transform='translate3d('+b.x.toFixed(1)+'px,'+(b.y+b.hopY+bobY).toFixed(1)+'px,0) rotate('+b.rot.toFixed(1)+'deg)';
+  var MOB_CFG=[
+    {t:'croissant',k:'timid', size:62,top:15,x:.12,dir:1, cruise:64},
+    {t:'donut',    k:'heavy', size:84,top:42,x:.58,dir:-1,cruise:46},
+    {t:'muffin',   k:'jumper',size:70,top:70,x:.82,dir:1, cruise:72}
+  ];
+  function physCenter(b){ return {x:b.x+b.w/2, y:b.y+b.w/2}; }
+  function physImpulse(b,dx,dy,power,spinBoost,hop,crumbs,squish){
+    var len=Math.hypot(dx,dy)||1; dx/=len; dy/=len;
+    var tp=TYPES[b.kind];
+    b.vx+=dx*power/tp.mass;
+    b.vy+=dy*power/tp.mass + hop/tp.mass;
+    b.spin+=(spinBoost||0)*(0.85+Math.random()*0.4);
+    b.pulse=1.16;
+    var c=physCenter(b);
+    if(crumbs) burst(c.x,c.y,crumbs);
+    if(squish){ b.el.classList.remove('squish'); void b.el.offsetWidth; b.el.classList.add('squish');
+      setTimeout(function(){ b.el.classList.remove('squish'); },600); }
   }
-  function liveTick(t){
-    requestAnimationFrame(liveTick);
-    var dt=(t-lastLiveT)/1000; lastLiveT=t;
-    if(dt>0.06) dt=0.06; if(dt<0) dt=0;
-    if(!enabled || document.hidden || reduced) return;
-    liveBuns.forEach(function(b){
-      b.y=window.innerHeight*b.topPct/100;
-      b.x+=b.dir*b.speed*dt;
-      var minX=-b.size*0.55, maxX=window.innerWidth-b.size*0.45;
-      if(b.x<minX){ b.x=minX; b.dir=1; b.el.dataset.dir='1'; }
-      if(b.x>maxX){ b.x=maxX; b.dir=-1; b.el.dataset.dir='-1'; }
-      b.rot+=b.rotV*b.dir*dt;
-      if(b.hopY<0 || b.hopV!==0){
-        b.hopY+=b.hopV*dt; b.hopV+=980*dt;
-        if(b.hopY>=0){ b.hopY=0; b.hopV=0; }
+  function physNearest(x,y,maxDist){
+    var best=null,bd=1e18;
+    physBuns.forEach(function(b){ var c=physCenter(b); var d=Math.hypot(c.x-x,c.y-y); if(d<bd){bd=d;best=b;} });
+    if(best && bd<=(maxDist||1e9)) return {bun:best,dist:bd};
+    return null;
+  }
+  function physRender(b,t){
+    var bobY=Math.sin(t/900+b.phase)*7;
+    b.el.style.transform='translate3d('+b.x.toFixed(1)+'px,'+(b.y+bobY).toFixed(1)+'px,0) rotate('+b.rot.toFixed(1)+'deg) scale('+b.pulse.toFixed(3)+')';
+    b.el.dataset.rot=String(Math.round(b.rot));
+    b.el.dataset.dir=b.vx>=0?'1':'-1';
+  }
+  function physTick(t){
+    requestAnimationFrame(physTick);
+    var dt=(t-physLastT)/1000; physLastT=t;
+    if(dt>0.05) dt=0.05; if(dt<0) dt=0;
+    if(!enabled || document.hidden || reduced || !dt) return;
+    physFrame++;
+    var W=window.innerWidth, H=window.innerHeight;
+    if(t-pointer.t>140){ pointer.vx=0; pointer.vy=0; }
+    var pSpeed=Math.hypot(pointer.vx,pointer.vy);
+    physBuns.forEach(function(b,idx){
+      var tp=TYPES[b.kind];
+      var c=physCenter(b);
+      b.laneY=H*b.topPct/100;
+      /* --- курсор/палец рядом: мягкое отклонение + резкий отлёт при сближении --- */
+      var dx=c.x-pointer.x, dy=c.y-pointer.y;
+      var dist=Math.hypot(dx,dy);
+      var R=tp.reactR*(pSpeed>350?1.25:1);
+      var ghost=b.ghost;
+      if(dist<R && dist>0.01 && !ghost){
+        var f=1-dist/R;
+        var acc=f*f*950/tp.mass;
+        b.vx+=(dx/dist)*acc*dt;
+        b.vy+=(dy/dist)*acc*dt;
+        if(dist<tp.fleeR && t>b.fleeCd){
+          b.fleeCd=t+900;
+          physImpulse(b,dx,dy,tp.fleeVel,tp.spin,tp.hop,5,false);
+        }
       }
-      positionLive(b,t);
+      /* --- возвращение к обычной траектории: крейсерская скорость + пружина полосы --- */
+      b.vx+=((b.dir*b.cruise)-b.vx)*Math.min(1,0.55*dt);
+      var ay=(b.laneY-b.y)*3.4 - b.vy*1.9;
+      b.vy+=ay*dt;
+      /* --- мягкие границы экрана --- */
+      var mX=26, mY=54;
+      if(b.x<mX) b.vx+=(mX-b.x)*8*dt;
+      if(b.x>W-b.w-mX) b.vx-=((b.x-(W-b.w-mX)))*8*dt;
+      if(b.y<mY) b.vy+=(mY-b.y)*8*dt;
+      if(b.y>H-b.w-mY) b.vy-=((b.y-(H-b.w-mY)))*8*dt;
+      if(b.x<-b.w*0.45) b.dir=1;
+      if(b.x>W-b.w*0.55) b.dir=-1;
+      if(b.y<-b.w*0.45){ b.y=-b.w*0.45; if(b.vy<0) b.vy*=-0.35; }
+      if(b.y>H-b.w*0.55){ b.y=H-b.w*0.55; if(b.vy>0) b.vy*=-0.35; }
+      if(b.x<-b.w*0.5){ b.x=-b.w*0.5; if(b.vx<0) b.vx*=-0.35; }
+      if(b.x>W-b.w*0.5){ b.x=W-b.w*0.5; if(b.vx>0) b.vx*=-0.35; }
+      /* --- сопротивление воздуха и ограничение скорости --- */
+      b.vx*=Math.exp(-0.10*dt); b.vy*=Math.exp(-0.18*dt);
+      var sp=Math.hypot(b.vx,b.vy);
+      if(sp>b.maxSp){ b.vx*=b.maxSp/sp; b.vy*=b.maxSp/sp; }
+      b.x+=b.vx*dt; b.y+=b.vy*dt;
+      /* --- вращение: базовое + затухающий кувырок --- */
+      b.spin*=Math.exp(-1.35*dt);
+      b.rot+=(b.baseRotV+b.spin)*dt;
+      b.pulse+=(1-b.pulse)*Math.min(1,6*dt);
+      /* --- мобильный фронт: над важным элементом булочка «призрачная» и не удирает --- */
+      if(b.front && (physFrame+idx)%15===0){
+        var els=document.elementsFromPoint(c.x,c.y);
+        var hit=null;
+        for(var ei=0;ei<els.length;ei++){ if(!els[ei].closest || !els[ei].closest('.bun')){ hit=els[ei]; break; } }
+        var over = hit && hit.closest && hit.closest('button,a,input,textarea,select,label,.tile,.loc,.step-btn');
+        b.ghost=!!over;
+        b.el.style.opacity=b.ghost? '.45':'1';
+      }
+      physRender(b,t);
     });
   }
-  function buildLive(){
-    layer.innerHTML=''; liveBuns=[];
-    LIVE_M.forEach(function(c){
+  function physBuild(cfgs,front){
+    layer.innerHTML=''; physBuns=[];
+    cfgs.forEach(function(cfg){
       var d=document.createElement('div');
-      d.className='bun bun--mid bun--live';
-      d.style.width=c.size+'px'; d.style.height=c.size+'px'; d.style.opacity=c.o;
-      d.innerHTML='<div class="bun-in">'+svgUse(c.t)+'</div>';
-      var b={el:d,size:c.size,topPct:c.top,x:window.innerWidth*c.x,y:window.innerHeight*c.top/100,dir:c.dir,speed:c.speed,rot:Math.random()*40-20,rotV:c.rotV,phase:Math.random()*6.28,hopY:0,hopV:0};
-      d.dataset.dir=String(c.dir);
-      d.addEventListener('pointerdown',function(e){
-        e.preventDefault();
-        b.dir*=-1; d.dataset.dir=String(b.dir);
-        b.hopV=-360;
-        d.classList.remove('squish'); void d.offsetWidth; d.classList.add('squish');
-        setTimeout(function(){ d.classList.remove('squish'); },600);
-        burstEl(d,8);
-      });
+      d.className='bun bun--phys '+(front? 'bun--mid bun--live' : 'bun--'+cfg.depth);
+      d.style.width=cfg.size+'px'; d.style.height=cfg.size+'px'; d.style.top='0px'; d.style.left='0px';
+      d.innerHTML='<div class="bun-in">'+svgUse(cfg.t)+'</div>';
+      var b={el:d,kind:cfg.k,w:cfg.size,topPct:cfg.top,
+        x:window.innerWidth*cfg.x, y:window.innerHeight*cfg.top/100,
+        vx:cfg.dir*cfg.cruise, vy:0, dir:cfg.dir, cruise:cfg.cruise,
+        rot:Math.random()*50-25, baseRotV:(Math.random()*16+10)*(Math.random()<.5?-1:1), spin:0,
+        phase:Math.random()*6.28, pulse:1, fleeCd:0, maxSp:520, front:!!front, ghost:false};
+      d.dataset.dir=String(cfg.dir);
       layer.appendChild(d);
-      liveBuns.push(b);
-      positionLive(b,performance.now());
+      physBuns.push(b);
+      physRender(b,performance.now());
     });
-    if(!liveRAF){ liveRAF=true; lastLiveT=performance.now(); requestAnimationFrame(liveTick); }
+    if(!physRAF){ physRAF=true; physLastT=performance.now(); requestAnimationFrame(physTick); }
   }
   function buildBuns(){
     if(!layer) return;
-    layer.innerHTML=''; liveBuns=[];
+    layer.innerHTML=''; physBuns=[];
     if(reduced) return;
-    if(isMobile){ buildLive(); return; }
-    CFG_D.forEach(function(c){
-      var d=document.createElement('div');
-      d.className='bun bun--'+c.depth;
-      d.style.width=c.size+'px'; d.style.height=c.size+'px';
-      d.style.top=c.top+'%'; d.style.opacity=c.o;
-      d.style.setProperty('--dur', c.dur+'s');
-      d.style.setProperty('--delay', c.delay+'s');
-      d.style.setProperty('--dy', c.dy+'vh');
-      d.innerHTML='<div class="bun-in '+c.inner+'" style="--idur:'+c.idur+'s">'+svgUse(c.t)+'</div>';
-      layer.appendChild(d);
-    });
+    if(isMobile) physBuild(MOB_CFG,true);
+    else physBuild(DESK_CFG,false);
   }
+  /* --- указатель: движение, нажатия, свайпы, нажатия, свайпы --- */
+  window.addEventListener('pointermove',function(e){
+    var now=performance.now();
+    var dtm=(now-pointer.t)/1000;
+    if(pointer.t && dtm>0.005 && pointer.x>-9000){
+      var ivx=(e.clientX-pointer.x)/dtm, ivy=(e.clientY-pointer.y)/dtm;
+      pointer.vx=pointer.vx*0.7+ivx*0.3;
+      pointer.vy=pointer.vy*0.7+ivy*0.3;
+    }
+    pointer.x=e.clientX; pointer.y=e.clientY; pointer.t=now;
+  },{passive:true});
+  window.addEventListener('pointerdown',function(e){
+    pointer.x=e.clientX; pointer.y=e.clientY; pointer.t=performance.now();
+    pointer.vx=0; pointer.vy=0;
+    var direct=e.target && e.target.closest? e.target.closest('.bun--live'):null;
+    var hit=direct? physBuns.filter(function(b){return b.el===direct;})[0]||null : null;
+    if(!hit){
+      var near=physNearest(e.clientX,e.clientY,1e9);
+      if(near && near.dist<near.bun.w*0.85+26) hit=near.bun;
+    }
+    downInfo={bun:hit||null,x:e.clientX,y:e.clientY,t:performance.now()};
+  },{passive:true});
+  window.addEventListener('pointerup',function(e){
+    if(!downInfo || !downInfo.bun) { downInfo=null; return; }
+    var b=downInfo.bun, tp=TYPES[b.kind];
+    var dx=e.clientX-downInfo.x, dy=e.clientY-downInfo.y;
+    var dist=Math.hypot(dx,dy), dur=performance.now()-downInfo.t;
+    var c=physCenter(b);
+    if(dist>36 && dur<700){
+      /* свайп: направление и сила — от жеста */
+      var power=Math.min(680,240+dist*2.1);
+      physImpulse(b,dx,dy,power,tp.spin*1.3,0,7,true);
+      b.spin+=Math.sign(dx||1)*120;
+    } else {
+      /* тап/клик по булочке: отлёт от точки нажатия вверх с кувырком */
+      physImpulse(b,c.x-downInfo.x,c.y-downInfo.y-40,tp.fleeVel*1.35,tp.spin*1.5,-190,8,true);
+    }
+    downInfo=null;
+  },{passive:true});
+  window.addEventListener('pointercancel',function(){ downInfo=null; },{passive:true});
   buildBuns();
   var rzT=null;
   window.addEventListener('resize',function(){
@@ -1898,7 +2010,9 @@ window.HBWorld=(function(){
   window.addEventListener('scroll',pxReq,{passive:true});
   if(typeof pageModal!=='undefined' && pageModal) pageModal.addEventListener('scroll',pxReq,{passive:true});
   px();
-  return {burst:burst,burstEl:burstEl,flyBun:flyBun,onOpen:onOpen,onReady:onReady,celebrate:celebrate,calcReact:calcReact,excite:excite,jump:jump,countUp:countUp};
+  return {burst:burst,burstEl:burstEl,flyBun:flyBun,onOpen:onOpen,onReady:onReady,celebrate:celebrate,calcReact:calcReact,excite:excite,jump:jump,countUp:countUp,
+    physState:function(){ return physBuns.map(function(b){ return {kind:b.kind,x:Math.round(b.x),y:Math.round(b.y),vx:Math.round(b.vx),vy:Math.round(b.vy),spin:Math.round(b.spin),fleeCd:Math.round(b.fleeCd),down:downInfo?1:0}; }); },
+    pointerState:function(){ return {x:pointer.x,y:pointer.y,vx:Math.round(pointer.vx),vy:Math.round(pointer.vy),downBun:downInfo&&downInfo.bun?1:0,downKind:downInfo&&downInfo.bun?downInfo.bun.kind:''}; }};
 })();
 
 /* ---------- admin ---------- */

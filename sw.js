@@ -1,4 +1,4 @@
-const CACHE = 'hlebnik-v16';
+const CACHE = 'hlebnik-v17';
 const CORE = ['/', '/assets/logo.jpg', '/assets/character.png', '/assets/interior-sm.jpg', '/assets/storefront-sm.jpg'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
